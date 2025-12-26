@@ -1,0 +1,154 @@
+<!-- templates/file_preview.html -->
+{% extends "base.html" %}
+{% block title %}Preview {{ filename }}{% endblock %}
+{% block content %}
+<div class="preview-container" style="height: 100vh; width: 100vw; margin: 0; padding: 0;">
+    <div class="preview-toolbar" style="
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        background: #2d5f5d;
+        color: white;
+        padding: 10px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        z-index: 1000;
+    ">
+        <div class="file-info" style="display: flex; align-items: center; gap: 10px;">
+            <span style="font-weight: bold;">{{ filename }}</span>
+            <span style="font-size: 12px; opacity: 0.8;">({{ file_ext|upper }})</span>
+        </div>
+        <div class="preview-actions" style="display: flex; gap: 10px;">
+            <a href="{{ url_for('download_file', filename=filename) }}" 
+               class="btn-download" 
+               style="
+                   background: white;
+                   color: #2d5f5d;
+                   padding: 5px 15px;
+                   border-radius: 4px;
+                   text-decoration: none;
+                   font-size: 14px;
+               ">Download</a>
+            <button onclick="window.close()" 
+                    style="
+                        background: transparent;
+                        border: 1px solid white;
+                        color: white;
+                        padding: 5px 15px;
+                        border-radius: 4px;
+                        cursor: pointer;
+                        font-size: 14px;
+                    ">Close</button>
+        </div>
+    </div>
+    
+    <div class="preview-content" style="
+        padding-top: 60px;
+        height: calc(100vh - 60px);
+        width: 100%;
+    ">
+        {% if file_ext in ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'] %}
+        <!-- Microsoft Office Files - Use Office Online Viewer -->
+        <iframe 
+            src="https://view.officeapps.live.com/op/embed.aspx?src={{ request.url_root }}download/{{ filename|urlencode }}" 
+            style="width: 100%; height: 100%; border: none;"
+            frameborder="0">
+        </iframe>
+        
+        {% elif file_ext in ['pdf'] %}
+        <!-- PDF - Direct embed -->
+        <embed 
+            src="{{ url_for('download_file', filename=filename) }}" 
+            type="application/pdf" 
+            style="width: 100%; height: 100%;">
+        
+        {% elif file_ext in ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'] %}
+        <!-- Images -->
+        <div style="display: flex; justify-content: center; align-items: center; height: 100%;">
+            <img src="{{ url_for('download_file', filename=filename) }}" 
+                 style="max-width: 100%; max-height: 100%;">
+        </div>
+        
+        {% elif file_ext in ['txt', 'csv', 'md', 'html', 'htm', 'css', 'js', 'json', 'xml'] %}
+        <!-- Text files -->
+        <pre style="
+            height: 100%;
+            overflow: auto;
+            margin: 0;
+            padding: 20px;
+            background: #f5f5f5;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            font-family: 'Courier New', monospace;
+        ">Loading content...</pre>
+        <script>
+            // Load text content
+            fetch('{{ url_for("download_file", filename=filename) }}')
+                .then(response => response.text())
+                .then(text => {
+                    document.querySelector('pre').textContent = text;
+                })
+                .catch(error => {
+                    document.querySelector('pre').textContent = 'Error loading file: ' + error;
+                });
+        </script>
+        
+        {% else %}
+        <!-- Unsupported files - offer download -->
+        <div style="
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+            text-align: center;
+            padding: 20px;
+        ">
+            <div style="font-size: 48px; margin-bottom: 20px;">📄</div>
+            <h3>Preview Not Available</h3>
+            <p>This file type (.{{ file_ext }}) cannot be previewed in the browser.</p>
+            <p style="margin-top: 20px;">
+                <a href="{{ url_for('download_file', filename=filename) }}" 
+                   class="btn-download" 
+                   style="
+                       background: #2d5f5d;
+                       color: white;
+                       padding: 10px 30px;
+                       border-radius: 4px;
+                       text-decoration: none;
+                       display: inline-block;
+                   ">Download File</a>
+            </p>
+            <p style="margin-top: 20px; font-size: 14px; color: #666;">
+                You can try opening it with an appropriate application after downloading.
+            </p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+// Auto-adjust iframe height for better viewing
+document.addEventListener('DOMContentLoaded', function() {
+    const iframe = document.querySelector('iframe');
+    if (iframe) {
+        // Add view options for Office files
+        const url = new URL(iframe.src);
+        if (url.hostname.includes('officeapps.live.com')) {
+            // Office Online Viewer options
+            iframe.src += '&embedded=true';
+        }
+    }
+});
+
+// Handle browser back button
+window.addEventListener('beforeunload', function() {
+    // Optionally close the preview tab when navigating away
+    if (window.opener) {
+        window.opener.focus();
+    }
+});
+</script>
+{% endblock %}

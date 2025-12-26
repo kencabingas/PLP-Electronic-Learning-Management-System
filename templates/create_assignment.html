@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Create Assignment - {{ class_info.title }}{% endblock %}
+
+{% block content %}
+
+<div class="dashboard-container">
+    <div class="auth-card create-assignment-card">
+        <div class="auth-header">
+            <h1>Create Assignment</h1>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">
+                        {{ message }}
+                        <button onclick="this.parentElement.remove()">×</button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST" action="{{ url_for('create_assignment', class_id=class_info.id) }}" enctype="multipart/form-data">
+            <div class="form-group">
+                <label for="title">Assignment Title</label>
+                <input type="text" id="title" name="title" placeholder="Enter assignment title" required>
+            </div>
+
+            <div class="form-group">
+                <label for="description">Description</label>
+                <textarea id="description" name="description" placeholder="Enter assignment description (optional)" rows="4"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="due_date">Due Date (Optional)</label>
+                <input type="date" id="due_date" name="due_date">
+            </div>
+
+            <div class="form-group">
+                <label for="due_time">Due Time (Optional)</label>
+                <input type="time" id="due_time" name="due_time">
+            </div>
+
+            <div class="form-group">
+                <label for="points">Points (Optional)</label>
+                <input type="number" id="points" name="points" min="0" step="0.1" placeholder="e.g., 100">
+            </div>
+
+            <!-- MULTIPLE FILE UPLOAD SECTION -->
+            <div class="form-group">
+                <label for="assignment_files">Assignment Files (Optional)</label>
+                <input type="file" id="assignment_files" name="assignment_files" multiple class="form-control">
+                <small class="file-upload-help">You can select multiple files. Supported: PDF, DOC, DOCX, TXT, JPG, PNG, ZIP</small>
+                <div id="file-preview" class="file-preview-container"></div>
+            </div>
+
+            <div class="form-actions">
+                <a href="{{ url_for('class_view', class_id=class_info.id) }}" class="btn btn-secondary">
+                    Cancel
+                </a>
+                <button type="submit" class="btn btn-primary">
+                    Create Assignment
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}

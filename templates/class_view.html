@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{% block title %}{{ class_info.title }}{% endblock %}
+{% block content %}
+<div class="class-hero">
+    <div class="class-hero-content">
+        <h1>{{ class_info.title }}</h1>
+        <p>{{ class_info.section or 'No section' }} - {{ class_info.subject or 'General' }}</p>
+        <div class="class-info">
+            <div class="class-info-item">
+                <span>Teacher : </span>
+                <span>{{ class_info.teacher_name }}</span>
+            </div>
+            {% if class_info.room %}
+                <div class="class-info-item">
+                    <span>Room : {{ class_info.room }}</span>
+                </div>
+            {% endif %}
+            <div class="class-info-item">
+                <span>Class Code : <strong>{{ class_info.class_code }}</strong></span>
+                <button onclick="copyClassCode('{{ class_info.class_code }}')" class="btn btn-copy-code">Copy</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<nav class="tab-navigation">
+    <div class="tab-nav">
+        <a href="#stream" class="active" onclick="switchTab('stream')">Stream</a>
+        <a href="#classwork" onclick="switchTab('classwork')">Classwork</a>
+        <a href="#people" onclick="switchTab('people')">People</a>
+    </div>
+</nav>
+
+<div class="tab-content" id="stream-tab">
+    {% if session.role == 'teacher' %}
+        <button class="btn btn-primary btn-post-announcement" onclick="openModal('announcement-modal')">
+            + Post Announcement
+        </button>
+    {% endif %}
+
+    {% if announcements %}
+        {% for announcement in announcements %}
+            <div class="card" id="announcement-{{ announcement.id }}"> 
+                <div class="card-header">
+                    <div class="comment-avatar">
+                        {% if announcement.profile_picture %}
+                            <img src="{{ url_for('static', filename='uploads/profiles/' + announcement.profile_picture) }}" 
+                                 alt="{{ announcement.full_name }}">
+                        {% else %}
+                            <span class="avatar-fallback">{{ announcement.full_name[0].upper() }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="card-header-content">
+                        <h3>{{ announcement.title }}</h3>
+                        <div class="card-meta">
+                            <span>{{ announcement.full_name }}</span>
+                            <span>•</span>
+                            <span>{{ announcement.created_at|datetime }}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <p>{{ announcement.content or 'No content' }}</p>
+                </div>
+                <div class="card-footer">
+                    <div class="comment-info">
+                        <span class="comment-count-display">
+                            Comments: <span id="comment-count-{{ announcement.id }}">{{ announcement.comment_count if announcement.comment_count else 0 }}</span>
+                        </span> 
+                        <button class="btn btn-secondary" onclick="toggleComments({{ announcement.id }})">
+                            View Comments
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="comments-section" id="comments-{{ announcement.id }}">
+                    <div class="comment-form">
+                        <form method="POST" action="{{ url_for('post_comment', announcement_id=announcement.id) }}">
+                            <div class="form-group">
+                                <textarea name="content" placeholder="Add a comment..." rows="2" required class="comment-textarea"></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm">Post Comment</button>
+                        </form>
+                    </div>
+                    
+                    <div class="comments-list" id="comments-list-{{ announcement.id }}">
+                        <div class="loading-comments">Loading comments...</div>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    {% else %}
+        <div class="empty-state">
+
+            <h3>No announcements yet</h3>
+            <p>Stay tuned for updates from your teacher</p>
+        </div>
+    {% endif %}
+</div>
+
+<div class="tab-content" id="classwork-tab">
+    {% if session.role == 'teacher' %}
+        <a href="{{ url_for('create_assignment', class_id=class_info.id) }}" class="btn btn-primary btn-create-assignment">
+            + Create Assignment
+        </a>
+    {% endif %}
+
+    {% if assignments %}
+        {% for assignment in assignments %}
+            <div class="card">
+                <div class="card-header">   
+                    <div class="card-icon">📄</div>
+                    <div class="card-header-content">
+                        <h3>{{ assignment.title }}</h3>
+                        <div class="card-meta">
+                            <span>Created: {{ assignment.created_at|datetime }}</span>
+                            {% if assignment.due_date %}
+                                <span>•</span>
+                                <span>Due: {{ assignment.due_date }} at {{ assignment.due_time or '23:59' }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% if assignment.description %}
+                    <div class="card-body">
+                        <p>{{ assignment.description }}</p>
+                    </div>
+                {% endif %}
+                <div class="card-footer">
+                    <div class="assignment-actions">
+                        <a href="{{ url_for('assignment_view', assignment_id=assignment.id) }}" class="btn btn-primary assignment-btn">
+                            View Assignment
+                        </a>
+                        {% if session.role == 'teacher' %}
+                        <a href="{{ url_for('assignment_submissions', assignment_id=assignment.id) }}" class="btn btn-outline assignment-btn">
+                            View Submissions
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    {% else %}
+        <div class="empty-state">
+            <h3>No assignments yet</h3>
+            <p>{% if session.role == 'teacher' %}Create your first assignment to get started!{% else %}Check back later for assignments{% endif %}</p>
+        </div>
+    {% endif %}
+</div>
+
+<div class="tab-content" id="people-tab">
+    <div class="people-section">
+        <h2>Teacher</h2>
+        <div class="people-grid">
+            <div class="person-card">
+                <div class="person-avatar">
+                    {% if teacher and teacher.profile_picture %}
+                        <img src="{{ url_for('static', filename='uploads/profiles/' + teacher.profile_picture) }}" 
+                             alt="{{ teacher.full_name }}" 
+                             style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;">
+                    {% else %}
+                        {{ teacher.full_name[0].upper() if teacher and teacher.full_name else 'T' }}
+                    {% endif %}
+                </div>
+                <div class="person-info">
+                    <h3>{{ teacher.full_name }}</h3>
+                    <p>{{ teacher.email }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="people-section">
+        <h2>Students ({{ students|length }})</h2>
+        {% if students %}
+            <div class="people-grid">
+                {% for student in students %}
+                    <div class="person-card">
+                        <div class="person-avatar">
+                            {% if student.profile_picture %}
+                                <img src="{{ url_for('static', filename='uploads/profiles/' + student.profile_picture) }}" 
+                                     alt="{{ student.full_name }}" 
+                                     style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;">
+                            {% else %}
+                                {{ student.full_name[0].upper() if student.full_name else 'S' }}
+                            {% endif %}
+                        </div>
+                        <div class="person-info">
+                            <h3>{{ student.full_name }}</h3>
+                            <p>{{ student.email }}</p>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state">   
+                <h3>No students in the class yet.</h3>
+                <p>Share the class code for students to join!</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="modal-overlay" id="announcement-modal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2>Post Announcement</h2>
+            <button class="modal-close" onclick="closeModal('announcement-modal')">×</button>
+        </div>
+        <form method="POST" action="{{ url_for('post_announcement', class_id=class_info.id) }}">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="title">Title</label>
+                    <input type="text" id="title" name="title" placeholder="Announcement title..." required>
+                </div>
+                <div class="form-group">
+                    <label for="content">Content</label>
+                    <textarea id="content" name="content" placeholder="Share something with your class..." required></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('announcement-modal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Post</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

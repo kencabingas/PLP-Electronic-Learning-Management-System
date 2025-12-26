@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Assignment - {{ assignment.title }}{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <div class="auth-card create-assignment-card">
+        <div class="auth-header">
+            <h1>Edit Assignment</h1>
+            <p>Class: {{ class_info.title }}</p>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">
+                        {{ message }}
+                        <button onclick="this.parentElement.remove()">×</button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST" action="{{ url_for('edit_assignment', assignment_id=assignment.id) }}" enctype="multipart/form-data">
+            <div class="form-group">
+                <label for="title">Assignment Title *</label>
+                <input type="text" id="title" name="title" value="{{ assignment.title }}" required>
+            </div>
+
+            <div class="form-group">
+                <label for="description">Description</label>
+                <textarea id="description" name="description" rows="4">{{ assignment.description or '' }}</textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="due_date">Due Date</label>
+                <input type="date" id="due_date" name="due_date" value="{{ assignment.due_date or '' }}">
+            </div>
+
+            <div class="form-group">
+                <label for="due_time">Due Time</label>
+                <input type="time" id="due_time" name="due_time" value="{{ assignment.due_time or '23:59' }}">
+            </div>
+
+            <div class="form-group">
+                <label for="points">Points</label>
+                <input type="number" id="points" name="points" value="{{ assignment.points or '' }}" min="0" step="0.1">
+            </div>
+
+            <div class="form-group">
+                <label for="assignment_type">Assignment Type</label>
+                <select id="assignment_type" name="assignment_type" class="form-control">
+                    <option value="">Select type...</option>
+                    <option value="homework" {% if assignment.assignment_type == 'homework' %}selected{% endif %}>Homework</option>
+                    <option value="quiz" {% if assignment.assignment_type == 'quiz' %}selected{% endif %}>Quiz</option>
+                    <option value="test" {% if assignment.assignment_type == 'test' %}selected{% endif %}>Test</option>
+                    <option value="project" {% if assignment.assignment_type == 'project' %}selected{% endif %}>Project</option>
+                    <option value="essay" {% if assignment.assignment_type == 'essay' %}selected{% endif %}>Essay</option>
+                    <option value="presentation" {% if assignment.assignment_type == 'presentation' %}selected{% endif %}>Presentation</option>
+                    <option value="other" {% if assignment.assignment_type == 'other' %}selected{% endif %}>Other</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" name="is_active" value="1" {% if assignment.is_active %}checked{% endif %}>
+                    Accepting submissions
+                </label>
+            </div>
+
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" name="allow_late_submission" value="1" {% if assignment.allow_late_submission %}checked{% endif %}>
+                    Allow late submissions
+                </label>
+            </div>
+
+            <!-- Existing Files -->
+            {% if assignment_files %}
+            <div class="form-group">
+                <label>Current Files:</label>
+                <div class="current-files">
+                    {% for file in assignment_files %}
+                    <div class="file-item">
+                        <input type="checkbox" name="delete_files" value="{{ file.id }}" id="file_{{ file.id }}">
+                        <label for="file_{{ file.id }}">
+                            📎 {{ file.file_name }} ({{ (file.file_size / 1024)|round|int }} KB)
+                        </label>
+                    </div>
+                    {% endfor %}
+                </div>
+                <small>Check files you want to delete</small>
+            </div>
+            {% endif %}
+
+            <!-- New File Upload -->
+            <div class="form-group">
+                <label for="assignment_files">Add More Files</label>
+                <input type="file" id="assignment_files" name="assignment_files" multiple class="form-control">
+                <small class="file-upload-help">You can select multiple files</small>
+                <div id="file-preview" class="file-preview-container"></div>
+            </div>
+
+            <div class="form-actions">
+                <a href="{{ url_for('assignment_view', assignment_id=assignment.id) }}" class="btn btn-secondary">
+                    Cancel
+                </a>
+                <button type="submit" class="btn btn-primary">
+                    Update Assignment
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

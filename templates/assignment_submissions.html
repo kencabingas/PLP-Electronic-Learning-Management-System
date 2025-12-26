@@ -1,0 +1,1167 @@
+{% extends "base.html" %}
+{% block title %}Submissions for {{ assignment.title }}{% endblock %}
+{% block content %}
+<div class="dashboard-container">
+    <div class="submissions-header">
+        <h1>{{ assignment.title }}</h1>
+        
+        <div class="submission-stats-grid">
+            <div class="stat-item">
+                <div class="stat-number">{{ total_students }}</div>
+                <div class="stat-label">Total Students</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number">{{ submissions_data|length }}</div>
+                <div class="stat-label">Submitted</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number">{{ graded_count }}</div>
+                <div class="stat-label">Graded</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number">{{ pending_count }}</div>
+                <div class="stat-label">Pending</div>
+            </div>
+        </div>
+        
+        <div class="assignment-quick-info">
+            <span class="due-info">Due: {{ assignment.due_date }} at {{ assignment.due_time or '23:59' }}</span>
+            <span class="status-indicator {% if pending_count > 0 %}status-pending{% else %}status-complete{% endif %}">
+                {% if pending_count > 0 %}{{ pending_count }} to grade{% else %}All graded{% endif %}
+            </span>
+        </div>
+    </div>
+
+    {% if submissions_data %}
+    <div class="submissions-controls">
+        <div class="view-toggle">
+            <button class="view-btn active" data-view="list">List View</button>
+            <button class="view-btn" data-view="grid">Grid View</button>
+        </div>
+        <div class="filter-controls">
+            <select id="filterStatus" class="filter-select">
+                <option value="all">All Submissions</option>
+                <option value="graded">Graded Only</option>
+                <option value="pending">Pending Only</option>
+            </select>
+            <input type="text" id="searchStudent" class="search-input" placeholder="Search student...">
+        </div>
+    </div>
+
+    <!-- all list view -->
+    <div class="submissions-list view-content" id="list-view">
+        {% for submission_data in submissions_data %}
+        {% set submission = submission_data.submission %}
+        {% set files = submission_data.files %}
+        <div class="submission-item" data-status="{% if submission.grade is not none %}graded{% else %}pending{% endif %}" data-student="{{ submission.full_name|lower }}">
+            <div class="submission-summary">
+                <div class="student-avatar-small">
+                    {% if submission.profile_picture %}
+                        <img src="{{ url_for('static', filename='uploads/profiles/' + submission.profile_picture) }}" 
+                             alt="{{ submission.full_name }}">
+                    {% else %}
+                        <div class="avatar-initial">{{ submission.full_name[0].upper() if submission.full_name else 'S' }}</div>
+                    {% endif %}
+                </div>
+                
+                <div class="student-info-compact">
+                    <div class="student-name">{{ submission.full_name }}</div>
+                    <div class="student-email">{{ submission.email }}</div>
+                    <div class="submission-meta-compact">
+                        <span class="time">{{ submission.submitted_at|datetime('short') }}</span>
+                        {% if submission.comment %}
+                        <span class="has-comment">💬</span>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div class="submission-status-compact">
+                    {% if submission.grade is not none %}
+                    <div class="grade-badge graded">
+                        <span class="grade">{{ submission.grade }}{% if assignment.points %}/{{ assignment.points }}{% endif %}</span>
+                        <span class="label">GRADED</span>
+                    </div>
+                    {% else %}
+                    <div class="grade-badge pending">NEEDS GRADING</div>
+                    {% endif %}
+                </div>
+                
+                <div class="submission-actions">
+                    <button class="btn-expand" data-submission-id="{{ submission.id }}">
+                        <span class="expand-icon">▼</span>
+                         <span class="detail-btn"> Details </span>
+                   </button>
+                </div>
+            </div>
+            
+            <div class="submission-details" id="details-{{ submission.id }}" style="display: none;">
+                <div class="details-grid">
+                    <div class="details-left">
+                        {% if submission.comment %}
+                        <div class="detail-section">
+                            <h4>Student's Comment</h4>
+                            <div class="comment-box">{{ submission.comment }}</div>
+                        </div>
+                        {% endif %}
+                        
+                        {% if files %}
+                        <div class="detail-section">
+                            <h4>Submitted Files ({{ files|length }})</h4>
+                            <div class="compact-files">
+                                {% for file in files %}
+                                <div class="file-item-compact">
+                                    <span class="file-name-small" title="{{ file.file_name }}">{{ file.file_name|truncate(30) }}</span>
+                                    <span class="file-size-small">{{ (file.file_size / 1024)|round|int if file.file_size else '?' }}KB</span>
+                                    <div class="file-actions-small">
+                                        <a href="{{ url_for('download_file', filename=file.file_path) }}" 
+                                           class="btn-download-small" title="Download">Download</a>
+                                        {% if file.file_type in ['pdf', 'jpg', 'jpeg', 'png', 'txt'] %}
+                                        <a href="{{ url_for('preview_file', filename=file.file_path) }}" 
+                                           target="_blank" class="btn-preview-small" title="Preview">Preview</a>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="details-right">
+                        {% if submission.grade is not none %}
+                        <div class="detail-section graded-section">
+                            <h4>Graded</h4>
+                            <div class="grade-display-compact">
+                                <div class="final-grade">{{ submission.grade }}{% if assignment.points %}/{{ assignment.points }}{% endif %}</div>
+                                {% if submission.feedback %}
+                                <div class="feedback-compact">
+                                    <strong>Feedback:</strong> {{ submission.feedback }}
+                                </div>
+                                {% endif %}
+                                <div class="graded-date">Graded: {{ submission.graded_at|datetime }}</div>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="detail-section grade-form-section">
+                            <h4>Grade This Submission</h4>
+                            <form method="POST" action="{{ url_for('grade_submission', submission_id=submission.id) }}" 
+                                  class="compact-grade-form" onsubmit="return validateGradeForm(this, {{ assignment.points or 'null' }})">
+                                <div class="grade-form-grid">
+                                    <div class="grade-input-group">
+                                        <label>Grade {% if assignment.points %}(Max: {{ assignment.points }}){% endif %}</label>
+                                        <input type="number" 
+                                               name="grade" 
+                                               class="grade-input-compact"
+                                               step="0.1"
+                                               min="0"
+                                               {% if assignment.points %}max="{{ assignment.points }}"{% endif %}
+                                               placeholder="0-{% if assignment.points %}{{ assignment.points }}{% else %}100{% endif %}"
+                                               required>
+                                    </div>
+                                    
+                                    <div class="feedback-input-group">
+                                        <label>Feedback (optional)</label>
+                                        <textarea name="feedback" 
+                                                  class="feedback-input-compact"
+                                                  rows="2"
+                                                  placeholder="Add feedback..."></textarea>
+                                    </div>
+                                </div>
+                                
+                                <div class="grade-form-actions">
+                                    <button type="submit" class="btn-grade-submit">Submit Grade</button>
+                                    <div class="grade-tip">
+                                        <small>You can only grade this once</small>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        {% endfor %}
+        
+    </div>
+
+
+   <div class="submissions-grid view-content" id="grid-view" style="display: none;">
+    <div class="grid-container">
+        {% for submission_data in submissions_data %}
+        {% set submission = submission_data.submission %}
+        {% set files = submission_data.files %}
+        <div class="submission-card-grid" data-status="{% if submission.grade is not none %}graded{% else %}pending{% endif %}" data-student="{{ submission.full_name|lower }}">
+            <div class="card-header-grid">
+                <div class="student-avatar-grid">
+                    {% if submission.profile_picture %}
+                        <img src="{{ url_for('static', filename='uploads/profiles/' + submission.profile_picture) }}" 
+                             alt="{{ submission.full_name }}">
+                    {% else %}
+                        <div class="avatar-initial-grid">{{ submission.full_name[0].upper() if submission.full_name else 'S' }}</div>
+                    {% endif %}
+                </div>
+                <div class="student-name-grid">{{ submission.full_name }}</div> <!-- Added this line -->
+            </div>
+            
+            <div class="card-body-grid">
+                <div class="card-meta-grid">
+                    <div class="meta-item-grid">
+                        <span class="meta-label">Submitted:</span>
+                        <span class="meta-value">{{ submission.submitted_at|datetime('short') }}</span>
+                    </div>
+
+                </div>
+                
+                <div class="grade-status-grid">
+                    {% if submission.grade is not none %}
+                    <div class="grade-display-grid">
+                        <div class="grade-number">{{ submission.grade }}{% if assignment.points %}/{{ assignment.points }}{% endif %}</div>
+                        <div class="grade-label-grid">GRADED</div>
+                    </div>
+                    {% else %}
+                    <div class="pending-badge-grid">PENDING</div>
+                    {% endif %}
+                </div>
+            </div>
+            
+
+        </div> <!-- This closes the submission-card-grid -->
+        {% endfor %}
+    </div> <!-- This closes the grid-container -->
+</div> <!-- This closes the submissions-grid -->
+    {% else %}
+    <div class="empty-state">
+        <h3>No submissions yet</h3>
+        <p>Students haven't submitted this assignment yet.</p>
+    </div>
+    {% endif %}
+    
+<div class="back-section">
+        <a href="{{ url_for('class_view', class_id=assignment.class_id) }}" class="btn btn-back">
+            Back to Class
+        </a>
+    </div>
+</div>
+
+
+<div class="modal-overlay" id="submissionModal" style="display: none;">
+    <div class="modal modal-compact">
+        <div class="modal-header">
+            <h2 id="modalStudentName"></h2>
+            <button class="modal-close" onclick="closeSubmissionModal()">×</button>
+        </div>
+        <div class="modal-body" id="modalContent">
+            <!-- Content will be loaded via AJAX -->
+            <div class="modal-loading">Loading submission details...</div>
+        </div>
+    </div>
+</div>
+
+
+
+<style>
+.dashboard-container {
+    padding: 1rem;
+    max-width: 1400px;
+    margin: 0 auto;
+}
+
+.submissions-header {
+    background: linear-gradient(135deg, #2d5f5d 0%, #478778 100%);
+    color: white;
+    padding: 1.25rem;
+    border-radius: 10px;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 4px 12px rgba(45, 95, 93, 0.15);
+}
+
+.submissions-header h1 {
+    font-size: 2rem;
+    margin: 0 0 0.5rem 0;
+    font-weight: 700;
+    font-family: 'Oswald';
+    letter-spacing: 1px;
+
+}
+
+.subtitle {
+    font-size: 0.9rem;
+    color: #d1fae5;
+    margin-bottom: 1rem;
+}
+
+
+.submission-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.stat-item {
+    border-radius: 8px;
+    padding: 0.75rem;
+    text-align: center;
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.stat-number {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: white;
+    margin-bottom: 0.25rem;
+}
+
+.stat-label {
+    font-size: 1rem;
+    color: #FADA5E;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-family: 'Barlow';
+}
+
+
+.assignment-quick-info {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 0.75rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.due-info {
+    font-size: 0.85rem;
+    color: #9FE2BF;
+        font-size: 16px;
+    font-weight: 500;
+}
+
+.status-indicator {
+    padding: 0.3rem 0.75rem;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.status-pending {
+    background: rgba(255, 193, 7, 0.2);
+    color: #ffc107;
+    border: 1px solid rgba(255, 193, 7, 0.3);
+}
+
+.status-complete {
+    background: #AFE1AF;
+    color: #023020;
+    border: 1px solid rgba(40, 167, 69, 0.3);
+}
+
+
+.submissions-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+    padding: 0.75rem;
+    background: #f8fafc;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+}
+
+.view-toggle {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.view-btn {
+    padding: 0.5rem 1rem;
+    border: 1px solid #cbd5e1;
+    background: white;
+    border-radius: 6px;
+    font-family: 'Cabin';
+    font-size: 1rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.view-btn.active {
+    background: #2d5f5d;
+    color: white;
+    border-color: #2d5f5d;
+}
+
+.view-btn:hover:not(.active) {
+    background: #f1f5f9;
+}
+
+.filter-controls {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+.filter-select {
+    padding: 0.5rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 1rem;
+    font-family: 'Cabin';
+    background: white;
+    min-width: 150px;
+}
+
+.search-input {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 1rem;
+    font-family: 'Lato';
+    width: 200px;
+}
+
+
+.submissions-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.submission-item {
+    background: white;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    overflow: hidden;
+    transition: all 0.2s ease;
+}
+
+.submission-item:hover {
+    border-color: #b8d4ce;
+    box-shadow: 0 2px 8px rgba(45, 95, 93, 0.1);
+}
+
+.submission-summary {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+}
+
+.student-avatar-small {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    overflow: hidden;
+    margin-bottom: 35px;
+}
+
+.student-avatar-small img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.avatar-initial {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #2d5f5d, #478778);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.student-info-compact {
+    flex: 1;
+    min-width: 0;
+}
+
+.student-name {
+    font-weight: 600;
+    color: #2d5f5d;
+    margin-bottom: 0.125rem;
+    font-size: 1rem;
+    font-family: 'Roboto';
+    letter-spacing: 0.5px;
+}
+
+.student-email {
+    font-size: 0.9rem;
+    color: #64748b;
+    margin-bottom: 0.25rem;
+}
+
+.submission-meta-compact {
+    display: flex;
+    gap: 0.75rem;
+    font-size: 0.75rem;
+    color: #94a3b8;
+}
+
+.submission-meta-compact span {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.submission-status-compact {
+    text-align: center;
+}
+
+.grade-badge {
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    min-width: 100px;
+}
+
+.grade-badge.graded {
+    background: #d1fae5;
+    color: #065f46;
+    border: 1px solid #a7f3d0;
+}
+
+.grade-badge.graded .grade {
+    font-size: 0.9rem;
+    font-weight: 700;
+    display: block;
+}
+
+.grade-badge.graded .label {
+    font-size: 0.7rem;
+    opacity: 0.8;
+}
+
+.grade-badge.pending {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+}
+
+.submission-actions {
+    display: flex;
+    align-items: center;
+}
+
+.btn-expand {
+    padding: 0.375rem 0.75rem;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    color: #2E8B57;
+    font-family: 'Poppins';
+    text-transform: uppercase;
+    cursor: pointer;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    transition: all 0.2s ease;
+}
+
+.btn-expand:hover {
+    background: #e2e8f0;
+    border-color: #94a3b8;
+}
+
+.expand-icon {
+    font-size: 1rem;
+    transition: transform 0.2s ease;
+    font-family: 'Lato';
+    color:#065f46;
+}
+
+.btn-expand.active .expand-icon {
+    transform: rotate(180deg);
+}
+
+
+.submission-details {
+    padding: 1rem;
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.details-grid {
+    display: grid;
+    grid-template-columns: 1fr 300px;
+    gap: 1.5rem;
+}
+
+@media (max-width: 768px) {
+    .details-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.detail-section {
+    background: white;
+    border-radius: 6px;
+    padding: 1rem;
+    border: 1px solid #e2e8f0;
+    margin-bottom: 0.75rem;
+    font-family: 'Poppins';
+    letter-spacing: 0.5px;
+}
+
+.detail-section h4 {
+    font-size: 1rem;
+    color: #2d5f5d;
+    margin: 0 0 0.75rem 0;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.comment-box {
+    background: #f8fafc;
+    padding: 0.75rem;
+    border-radius: 4px;
+    border-left: 3px solid #2d5f5d;
+    font-size: 0.85rem;
+    line-height: 1.4;
+}
+
+.compact-files {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.file-item-compact {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    background: white;
+    border-radius: 4px;
+    border: 1px solid #e2e8f0;
+    font-size: 0.85rem;
+}
+
+.file-icon-small {
+    font-size: 0.9rem;
+    flex-shrink: 0;
+}
+
+.file-name-small {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #475569;
+}
+
+.file-size-small {
+    color: #94a3b8;
+    font-size: 0.75rem;
+    flex-shrink: 0;
+}
+
+.file-actions-small {
+    display: flex;
+    gap: 0.25rem;
+    flex-shrink: 0;
+}
+
+.btn-download-small, .btn-preview-small {
+    padding: 0.6rem;
+    background: #f1f5f9;
+    font-family: 'Nunito';
+    border: 1px solid #cbd5e1;
+    border-radius: 3px;
+    font-size: 1rem;
+    color: #008080;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    line-height: 1;
+}
+
+.btn-download-small:hover, .btn-preview-small:hover {
+    background: #2d5f5d;
+    color: white;
+    
+    border-color: #2d5f5d;
+}
+
+.compact-grade-form {
+    margin-top: 0.5rem;
+}
+
+.grade-form-grid {
+    display: grid;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.grade-input-group, .feedback-input-group {
+    width: 100%;
+}
+
+.grade-input-group label, .feedback-input-group label {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 0.8rem;
+    color: #475569;
+    font-weight: 500;
+}
+
+.grade-input-compact {
+    width: 100%;
+    padding: 0.6rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    font-size: 1rem;
+}
+
+.grade-input-compact:focus {
+    outline: none;
+    border-color: #2d5f5d;
+    box-shadow: 0 0 0 2px rgba(45, 95, 93, 0.1);
+}
+
+.feedback-input-compact {
+    width: 100%;
+    padding: 0.6rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    font-size: 1rem;
+    resize: vertical;
+    min-height: 60px;
+}
+
+.grade-form-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.btn-grade-submit {
+    padding: 0.5rem 1rem;
+    background: #2d5f5d;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-grade-submit:hover {
+    background: #478778;
+    transform: translateY(-1px);
+}
+
+.grade-tip {
+    font-size: 1rem;
+    color: red;
+}
+
+.grade-display-compact {
+    text-align: center;
+}
+
+.final-grade {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #2d5f5d;
+    margin-bottom: 0.5rem;
+}
+
+.feedback-compact {
+    font-size: 0.85rem;
+    color: #475569;
+    margin-bottom: 0.5rem;
+    padding: 0.5rem;
+    background: #f8fafc;
+    border-radius: 4px;
+    border-left: 3px solid #10b981;
+}
+
+.graded-date {
+    font-size: 0.9rem;
+    color: #009E60;
+}
+
+.submissions-grid {
+    display: none;
+}
+
+.grid-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 1rem;
+}
+
+.submission-card-grid {
+    background: white;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    overflow: hidden;
+    transition: all 0.2s ease;
+}
+
+.submission-card-grid:hover {
+    border-color: #b8d4ce;
+    box-shadow: 0 4px 12px rgba(45, 95, 93, 0.1);
+    transform: translateY(-2px);
+}
+
+.card-header-grid {
+    background: #f8fafc;
+    padding: 0.75rem;
+    text-align: center;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.student-avatar-grid {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    margin: 0 auto 0.5rem;
+    overflow: hidden;
+}
+
+.student-avatar-grid img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.avatar-initial-grid {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #2d5f5d, #478778);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 1rem;
+    margin: 0 auto 0.5rem;
+}
+
+.student-name-grid {
+    font-weight: 600;
+    color: #2d5f5d;
+    font-family: 'Roboto';
+    font-size: 1rem;
+}
+
+.card-body-grid {
+    padding: 0.75rem;
+}
+
+
+
+.card-meta-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    margin-bottom: 0.75rem;
+}
+
+.meta-item-grid {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+}
+
+.meta-label {
+    color: #64748b;
+    font-weight: 500;
+    font-family: 'Inter';
+    font-size: 15px;
+}
+
+.meta-value {
+    color: #475569;
+    font-weight: 500;
+}
+
+.grade-status-grid {
+    text-align: center;
+}
+
+.grade-display-grid {
+    background: #d1fae5;
+    border: 1px solid #a7f3d0;
+    border-radius: 6px;
+    padding: 0.5rem;
+}
+
+.grade-number {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #065f46;
+}
+
+.grade-label-grid {
+    font-size: 0.7rem;
+    color: #065f46;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-weight: 600;
+}
+
+.pending-badge-grid {
+    background: #fef3c7;
+    border: 1px solid #fde68a;
+    color: #92400e;
+    border-radius: 6px;
+    padding: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.card-footer-grid {
+    padding: 0.75rem;
+    border-top: 1px solid #e2e8f0;
+    text-align: center;
+}
+
+
+
+.view-content {
+    transition: opacity 0.3s ease;
+}
+
+.modal-compact {
+    max-width: 500px;
+}
+
+.modal-loading {
+    text-align: center;
+    padding: 2rem;
+    color: #64748b;
+}
+
+.back-actions {
+    margin-top: 1.5rem;
+    text-align: center;
+    padding-top: 1rem;
+    border-top: 1px solid #e2e8f0;
+}
+
+
+.empty-state {
+    background: linear-gradient(135deg, #f8fafc, white);
+    border-radius: 12px;
+    padding: 2rem;
+    text-align: center;
+    border: 2px dashed #b8d4ce;
+    margin: 1.5rem 0;
+}
+
+.empty-state-icon {
+    font-size: 2.5rem;
+    color: #2d5f5d;
+    margin-bottom: 0.5rem;
+}
+
+.empty-state h3 {
+    font-size: 1.25rem;
+    color: #2d5f5d;
+    margin-bottom: 0.25rem;
+    font-weight: 600;
+}
+
+.empty-state p {
+    color: #64748b;
+    font-size: 0.9rem;
+}
+
+
+@media (max-width: 768px) {
+    .submissions-controls {
+        flex-direction: column;
+        gap: 0.75rem;
+        align-items: stretch;
+    }
+    
+    .filter-controls {
+        flex-direction: column;
+    }
+    
+    .search-input {
+        width: 100%;
+    }
+    
+    .submission-summary {
+        grid-template-columns: 1fr;
+        gap: 0.5rem;
+    }
+    
+    .submission-status-compact {
+        text-align: left;
+    }
+    
+    .grid-container {
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    }
+}
+
+@media (max-width: 480px) {
+    .submission-stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    
+    .grid-container {
+        grid-template-columns: 1fr;
+    }
+}
+
+.back-section {
+    padding-top: 1.5rem;
+    border-top: 1px solid #e2e8f0;
+    text-align: center;
+}
+
+.btn-back {
+    background: #f1f5f9;
+    color: #2d5f5d;
+    border: 1px solid #e2e8f0;
+    padding: 0.75rem 2rem;
+    font-family: 'Cabin';
+    min-width: 200px;
+        font-size: 18px;
+}
+
+.btn-back:hover {
+    background: #e2e8f0;
+    transform: translateY(-2px);
+}
+
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // View toggle
+    const viewButtons = document.querySelectorAll('.view-btn');
+    const viewContents = document.querySelectorAll('.view-content');
+    
+    viewButtons.forEach(btn => {
+        btn.addEventListener('click', function() {
+            const view = this.dataset.view;
+            
+            // Update active button
+            viewButtons.forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            
+            // Show selected view
+            viewContents.forEach(content => {
+                content.style.display = 'none';
+            });
+            document.getElementById(`${view}-view`).style.display = 'block';
+        });
+    });
+    
+    // Expand/collapse details
+    document.querySelectorAll('.btn-expand').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            const submissionId = this.dataset.submissionId;
+            const details = document.getElementById(`details-${submissionId}`);
+            const isExpanded = details.style.display === 'block';
+            
+            // Toggle
+            details.style.display = isExpanded ? 'none' : 'block';
+            this.classList.toggle('active', !isExpanded);
+        });
+    });
+    
+    // Filter by status
+    const filterSelect = document.getElementById('filterStatus');
+    if (filterSelect) {
+        filterSelect.addEventListener('change', function() {
+            const status = this.value;
+            filterSubmissions(status);
+        });
+    }
+    
+    // Search students
+    const searchInput = document.getElementById('searchStudent');
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            searchStudents(this.value);
+        });
+    }
+    
+    function filterSubmissions(status) {
+        document.querySelectorAll('.submission-item, .submission-card-grid').forEach(item => {
+            const itemStatus = item.dataset.status;
+            
+            if (status === 'all' || status === itemStatus) {
+                item.style.display = 'block';
+            } else {
+                item.style.display = 'none';
+            }
+        });
+    }
+    
+    function searchStudents(query) {
+        const searchTerm = query.toLowerCase().trim();
+        
+        document.querySelectorAll('.submission-item, .submission-card-grid').forEach(item => {
+            const studentName = item.dataset.student;
+            
+            if (!searchTerm || studentName.includes(searchTerm)) {
+                item.style.display = 'block';
+            } else {
+                item.style.display = 'none';
+            }
+        });
+    }
+});
+
+function validateGradeForm(form, maxPoints) {
+    const gradeInput = form.querySelector('input[name="grade"]');
+    const grade = parseFloat(gradeInput.value);
+    
+    if (isNaN(grade)) {
+        alert('Please enter a valid grade');
+        gradeInput.focus();
+        return false;
+    }
+    
+    if (grade < 0) {
+        alert('Grade cannot be negative');
+        gradeInput.focus();
+        return false;
+    }
+    
+    if (maxPoints && grade > maxPoints) {
+        alert(`Grade cannot exceed ${maxPoints}`);
+        gradeInput.focus();
+        return false;
+    }
+    
+}
+
+
+</script>
+{% endblock %}

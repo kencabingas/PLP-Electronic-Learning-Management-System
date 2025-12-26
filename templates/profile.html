@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}Profile Settings - PLP ELMS{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <div class="class-hero">
+        <div class="class-hero-content">
+            <h1>Profile Settings</h1>
+            <p>Manage your personal information and account settings</p>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3>Personal Information</h3>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('update_profile') }}" enctype="multipart/form-data">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="full_name">Full Name</label>
+                        <input type="text" id="full_name" name="full_name" value="{{ user.full_name }}" required class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label for="email">Email</label>
+                        <input type="email" id="email" name="email" value="{{ user.email }}" required class="form-control">
+                    </div>
+                </div>
+                
+                
+                <div class="form-group">
+                    <label for="profile_picture">Avatar Icon</label>
+                    <input type="file" id="profile_picture" name="profile_picture" accept="image/*" class="form-control">
+                    <small class="file-upload-help">Supported formats: JPG, PNG, GIF (Max 5MB)</small>
+                    
+                    <!-- Current Avatar Display -->
+                    <div class="current-avatar" style="margin-top: 1rem;">
+                        <p><strong>Current Avatar:</strong></p>
+                        <div class="avatar-container" style="display: flex; align-items: center; gap: 1rem;">
+                            {% if profile and profile.profile_picture %}
+                            <div class="avatar-with-options">
+                                <img src="{{ url_for('static', filename='uploads/profiles/' + profile.profile_picture) }}" 
+                                     alt="Profile Picture" 
+                                     style="width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 2px solid #e2e8f0;">
+                                <div style="margin-top: 0.5rem;">
+                                    <label style="font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem;">
+                                        <input type="checkbox" name="remove_profile_picture" value="true">
+                                        Remove profile picture
+                                    </label>
+                                    <small style="color: #64748b; display: block; margin-top: 0.25rem;">
+                                        Check this to use initial avatar instead
+                                    </small>
+                                </div>
+                            </div>
+                            {% else %}
+                            <!-- Initial Avatar Fallback -->
+                            <div class="initial-avatar" 
+                                 style="width: 100px; height: 100px; border-radius: 50%; background-color: #2d5f5d; 
+                                        color: white; display: flex; align-items: center; justify-content: center; 
+                                        font-size: 2rem; font-weight: bold; border: 2px solid #e2e8f0;">
+                                {{ user.full_name[0]|upper if user.full_name else 'U' }}
+                            </div>
+                            <div style="color: #64748b;">
+                                <p>No profile picture set</p>
+                                <small>Your initial will be displayed instead</small>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">Update Profile</button>
+                    <a href="{{ url_for('dashboard') }}" class="btn btn-outline">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3>Change Password</h3>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('change_password') }}">
+                <div class="form-group">
+                    <label for="current_password">Current Password</label>
+                    <input type="password" id="current_password" name="current_password" required class="form-control">
+                </div>
+                
+                <div class="form-group">
+                    <label for="new_password">New Password</label>
+                    <input type="password" id="new_password" name="new_password" required class="form-control">
+                </div>
+                
+                <div class="form-group">
+                    <label for="confirm_password">Confirm New Password</label>
+                    <input type="password" id="confirm_password" name="confirm_password" required class="form-control">
+                </div>
+                
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">Change Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+.initial-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background-color: #2d5f5d;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 1.2rem;
+}
+.class-hero-content p {
+        display: flex;
+    color: #FADA5E; 
+    font-family:'Barlow' ;
+    font-weight: 500;
+    font-size: 1.3rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 0.75rem;
+}
+
+input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+}
+</style>
+{% endblock %}

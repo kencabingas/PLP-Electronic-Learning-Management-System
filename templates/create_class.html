@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Create Class - ClassHub{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <div class="dashboard-header">
+        <h1>Create New Class</h1>
+        <p>Set up a new class for your students</p>
+    </div>
+
+    <div class="card" style="max-width: 600px; margin: 0 auto;">
+        <form method="POST" action="{{ url_for('create_class') }}">
+            <div class="form-group">
+    <label for="title">Course Title</label>
+    <input type="text" id="title" name="title" placeholder="e.g., Mathematics 101, Web Development, Introduction to C++" required>
+</div>
+
+<div class="form-group">
+    <label for="section">Course Year/Block</label>
+    <input type="text" id="section" name="section" placeholder="e.g., 1A, 2B, 3C, 4D">
+</div>
+
+<div class="form-group">
+    <label for="subject">Program</label>
+    <input type="text" id="subject" name="subject" placeholder="e.g., BSCS, BSIT">
+</div>
+
+<div class="form-group">
+    <label for="room">Room Number</label>
+    <input type="text" id="room" name="room" placeholder="e.g., 305, 201, Lab-3">
+    <small style="color: var(--text-muted); font-size: 0.85rem;">Separate multiple rooms with commas: "305, 306, Lab-1"</small>
+</div>
+
+            <div class="card-footer" style="border: none; padding: 0; margin-top: 2rem; display: flex; gap: 1rem;">
+    <button type="submit" class="btn btn-primary" style="flex: 1;">Create Class</button>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-secondary" style="flex: 1; text-align: center;">Cancel</a>
+</div>
+        </form>
+    </div>
+</div>
+{% endblock %}

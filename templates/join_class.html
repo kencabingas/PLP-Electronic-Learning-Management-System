@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Join Class - ClassHub{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <div class="auth-card" style="max-width: 500px; margin: 2rem auto;">
+        <div class="auth-header">
+            <h1>Join a Class</h1>
+            <p>Enter the class code provided by your teacher</p>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">
+                        {{ message }}
+                        <button onclick="this.parentElement.remove()">×</button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST" action="{{ url_for('join_class') }}">
+            <div class="form-group">
+                <label for="class_code">Class Code</label>
+                <input type="text" id="class_code" name="class_code" 
+                       placeholder="Enter class code (e.g., ABC123)" 
+                       required maxlength="20"
+                       style="text-transform: uppercase;">
+            </div>
+
+            <div class="form-actions" style="display: flex; gap: 1rem; margin-top: 2rem;">
+                <a href="{{ url_for('dashboard') }}" class="btn btn-secondary" style="flex: 1;">
+                    Cancel
+                </a>
+                <button type="submit" class="btn btn-primary" style="flex: 1;">
+                    Join Class
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
